@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Racing 2D</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #101522;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+  user-select: none;
+}
+
+h1 {
+  color: #00ffbb;
+  font-size: 25px;
+  margin: 12px;
+}
+
+.stats {
+  display: flex;
+  justify-content: space-around;
+  gap: 5px;
+  padding: 10px;
+  font-weight: bold;
+}
+
+.stats span {
+  background: #252f42;
+  padding: 9px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.game {
+  width: 320px;
+  height: 480px;
+  max-width: 96vw;
+  margin: auto;
+  position: relative;
+  overflow: hidden;
+  background: #444;
+  border-left: 8px solid white;
+  border-right: 8px solid white;
+}
+
+.road-line {
+  position: absolute;
+  width: 8px;
+  height: 75px;
+  left: 50%;
+  background: white;
+  transform: translateX(-50%);
+}
+
+.line1 { top: 0; }
+.line2 { top: 150px; }
+.line3 { top: 300px; }
+
+.player, .enemy {
+  position: absolute;
+  width: 42px;
+  height: 55px;
+  font-size: 37px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 2;
+}
+
+.player {
+  bottom: 20px;
+  left: 130px;
+}
+
+.enemy {
+  top: -65px;
+}
+
+.coin {
+  position: absolute;
+  top: -40px;
+  font-size: 28px;
+  z-index: 2;
+}
+
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 15px;
+  margin: 12px;
+}
+
+button {
+  background: #00d99a;
+  color: #071b15;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 9px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:active {
+  transform: scale(.95);
+}
+
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: rgba(0,0,0,.90);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 15px;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.panel h2 {
+  color: #00ffbb;
+  font-size: 28px;
+  margin: 5px;
+}
+
+.panel p {
+  margin: 5px;
+}
+
+.car-choice {
+  font-size: 35px;
+  background: #26334a;
+  padding: 10px;
+  border-radius: 10px;
+}
+
+.selected {
+  outline: 3px solid #00ffbb;
+}
+
+.small {
+  font-size: 13px;
+  color: #ddd;
+}
+
+#message {
+  color: #00ffbb;
+  min-height: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🏎️ ULTIMATE RACING</h1>
+
+<div class="stats">
+  <span id="score">Score: 0</span>
+  <span id="coins">Coins: 0</span>
+  <span id="level">Level: 1</span>
+  <span id="high">Best: 0</span>
+</div>
+
+<div class="game" id="game">
+
+  <div class="road-line line1"></div>
+  <div class="road-line line2"></div>
+  <div class="road-line line3"></div>
+
+  <div class="player" id="player">🚗</div>
+
+  <div class="panel" id="menu">
+    <h2>ULTIMATE RACING</h2>
+    <p>Choose Your Car</p>
+
+    <div style="display:flex;gap:12px">
+      <button class="car-choice selected" onclick="chooseCar('🚗',this)">🚗</button>
+      <button class="car-choice" onclick="chooseCar('🏎️',this)">🏎️</button>
+      <button class="car-choice" onclick="chooseCar('🚙',this)">🚙</button>
+    </div>
+
+    <p class="small">Avoid traffic and collect coins!</p>
+    <button onclick="startGame()">START GAME</button>
+    <button onclick="toggleSound()" id="soundButton">🔊 SOUND ON</button>
+  </div>
+
+  <div class="panel hidden" id="gameOver">
+    <h2 style="color:#ff4444">GAME OVER!</h2>
+    <p id="finalScore">Score: 0</p>
+    <p id="finalCoins">Coins: 0</p>
+    <button onclick="startGame()">PLAY AGAIN</button>
+    <button onclick="showMenu()">MAIN MENU</button>
+  </div>
+
+</div>
+
+<div class="controls">
+  <button onclick="moveLeft()">⬅ LEFT</button>
+  <button onclick="moveRight()">RIGHT ➡</button>
+</div>
+
+<p id="message">Choose your car and start!</p>
+<p class="small">Use arrow buttons or keyboard arrow keys.</p>
+
+<script>
+const game = document.getElementById("game");
+const player = document.getElementById("player");
+
+let x = 130;
+let score = 0;
+let coins = 0;
+let high = Number(localStorage.getItem("ultimateHigh")) || 0;
+let totalCoins = Number(localStorage.getItem("ultimateCoins")) || 0;
+
+let speed = 4;
+let level = 1;
+let running = false;
+let selectedCar = "🚗";
+let soundOn = true;
+
+let enemies = [];
+let coinItems = [];
+
+let animationId = null;
+let enemyTimer = null;
+let coinTimer = null;
+let lastTime = 0;
+let roadOffset = 0;
+let audioContext = null;
+
+document.getElementById("high").textContent = "Best: " + high;
+
+function chooseCar(car, button) {
+  selectedCar = car;
+  player.textContent = car;
+
+  document.querySelectorAll(".car-choice").forEach(b => {
+    b.classList.remove("selected");
+  });
+
+  button.classList.add("selected");
+}
+
+function moveLeft() {
+  if (!running) return;
+
+  x = Math.max(5, x - 25);
+  player.style.left = x + "px";
+}
+
+function moveRight() {
+  if (!running) return;
+
+  x = Math.min(255, x + 25);
+  player.style.left = x + "px";
+}
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "ArrowLeft") moveLeft();
+  if (e.key === "ArrowRight") moveRight();
+});
+
+function playTone(frequency, duration) {
+  if (!soundOn) return;
+
+  try {
+    audioContext = audioContext ||
+      new (window.AudioContext || window.webkitAudioContext)();
+
+    let oscillator = audioContext.createOscillator();
+    let gain = audioContext.createGain();
+
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioContext.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch(e) {}
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+
+  document.getElementById("soundButton").textContent =
+    soundOn ? "🔊 SOUND ON" : "🔇 SOUND OFF";
+}
+
+function updateStats() {
+  document.getElementById("score").textContent = "Score: " + score;
+  document.getElementById("coins").textContent = "Coins: " + coins;
+  document.getElementById("level").textContent = "Level: " + level;
+  document.getElementById("high").textContent = "Best: " + high;
+}
+
+function createEnemy() {
+  if (!running) return;
+
+  let enemy = document.createElement("div");
+  enemy.className = "enemy";
+
+  let cars = ["🚙", "🚕", "🚓", "🚘"];
+  enemy.textContent = cars[Math.floor(Math.random() * cars.length)];
+
+  let enemyX = Math.floor(Math.random() * 250) + 5;
+
+  enemy.style.left = enemyX + "px";
+  game.appendChild(enemy);
+
+  enemies.push({
+    element: enemy,
+    x: enemyX,
+    y: -65
+  });
+}
+
+function createCoin() {
+  if (!running) return;
+
+  let coin = document.createElement("div");
+  coin.className = "coin";
+  coin.textContent = "🪙";
+
+  let coinX = Math.floor(Math.random() * 260) + 5;
+
+  coin.style.left = coinX + "px";
+  game.appendChild(coin);
+
+  coinItems.push({
+    element: coin,
+    x: coinX,
+    y: -40
+  });
+}
+
+function collision(a, b, widthA, widthB) {
+  return (
+    a.x < b.x + widthB &&
+    a.x + widthA > b.x &&
+    a.y < b.y + 55 &&
+    a.y + 55 > b.y
+  );
+}
+
+function gameLoop(time) {
+  if (!running) return;
+
+  let delta = Math.min((time - (lastTime || time)) / 16.67, 2);
+  lastTime = time;
+
+  roadOffset += speed * delta;
+
+  document.querySelectorAll(".road-line").forEach((line, index) => {
+    line.style.top = ((index * 150 + roadOffset) % 555 - 75) + "px";
+  });
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    let enemy = enemies[i];
+
+    enemy.y += speed * delta;
+    enemy.element.style.top = enemy.y + "px";
+
+    if (collision(
+      {x: x, y: 405},
+      {x: enemy.x, y: enemy.y},
+      42, 42
+    )) {
+      endGame();
+      return;
+    }
+
+    if (enemy.y > 490) {
+      enemy.element.remove();
+      enemies.splice(i, 1);
+
+      score++;
+      level = Math.floor(score / 10) + 1;
+      speed = Math.min(4 + level * 0.6, 11);
+
+      updateStats();
+    }
+  }
+
+  for (let i = coinItems.length - 1; i >= 0; i--) {
+    let coin = coinItems[i];
+
+    coin.y += speed * delta;
+    coin.element.style.top = coin.y + "px";
+
+    if (
+      coin.x < x + 42 &&
+      coin.x + 28 > x &&
+      coin.y < 460 &&
+      coin.y + 28 > 400
+    ) {
+      coins++;
+      totalCoins++;
+
+      localStorage.setItem("ultimateCoins", totalCoins);
+
+      playTone(850, 0.12);
+
+      coin.element.remove();
+      coinItems.splice(i, 1);
+
+      updateStats();
+      continue;
+    }
+
+    if (coin.y > 490) {
+      coin.element.remove();
+      coinItems.splice(i, 1);
+    }
+  }
+
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  cancelAnimationFrame(animationId);
+  clearInterval(enemyTimer);
+  clearInterval(coinTimer);
+
+  enemies.forEach(e => e.element.remove());
+  coinItems.forEach(c => c.element.remove());
+
+  enemies = [];
+  coinItems = [];
+
+  score = 0;
+  coins = 0;
+  level = 1;
+  speed = 4;
+  x = 130;
+  roadOffset = 0;
+  lastTime = 0;
+
+  player.style.left = x + "px";
+  player.textContent = selectedCar;
+
+  updateStats();
+
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById("gameOver").classList.add("hidden");
+
+  document.getElementById("message").textContent = "Race started!";
+
+  running = true;
+
+  createEnemy();
+
+  enemyTimer = setInterval(createEnemy, 1300);
+  coinTimer = setInterval(createCoin, 2500);
+
+  playTone(500, 0.2);
+
+  animationId = requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  if (!running) return;
+
+  running = false;
+
+  cancelAnimationFrame(animationId);
+  clearInterval(enemyTimer);
+  clearInterval(coinTimer);
+
+  playTone(180, 0.5);
+
+  if (score > high) {
+    high = score;
+    localStorage.setItem("ultimateHigh", high);
+  }
+
+  updateStats();
+
+  document.getElementById("finalScore").textContent =
+    "Your Score: " + score;
+
+  document.getElementById("finalCoins").textContent =
+    "Coins Collected: " + coins;
+
+  document.getElementById("gameOver").classList.remove("hidden");
+
+  document.getElementById("message").textContent =
+    "Race finished!";
+}
+
+function showMenu() {
+  running = false;
+
+  cancelAnimationFrame(animationId);
+  clearInterval(enemyTimer);
+  clearInterval(coinTimer);
+
+  enemies.forEach(e => e.element.remove());
+  coinItems.forEach(c => c.element.remove());
+
+  enemies = [];
+  coinItems = [];
+
+  document.getElementById("gameOver").classList.add("hidden");
+  document.getElementById("menu").classList.remove("hidden");
+}
+</script>
+
+</body>
+</html>
